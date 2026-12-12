@@ -187,12 +187,19 @@ export function renderLiveWatchlistView({
   const exchanges = Array.from(new Set(instruments.map((i) => i.exchange).filter(Boolean))).sort();
   const visibleRows = filterAndSortInstruments(instruments, filters);
 
+  const syncLabel =
+    filters.group !== 'ALL'
+      ? `SYNC GROUP (${visibleRows.length})`
+      : instruments.length > 8
+        ? 'SYNC NEXT 8 QUOTES'
+        : 'SYNC QUOTES';
+
   return `
     <div class="view-header">
       <h1 class="view-title">Global Instrument Watchlist</h1>
       <div class="view-actions">
-        <button class="btn btn-outline btn-sm" type="button" id="sync-watchlist-quotes-btn" ${!dbReady || instruments.length === 0 ? 'disabled' : ''}>
-          SYNC QUOTES
+        <button class="btn btn-outline btn-sm" type="button" id="sync-watchlist-quotes-btn" ${!dbReady || visibleRows.length === 0 ? 'disabled' : ''} title="Syncs up to 8 uncached quotes per click to stay within Twelve Data's 8/min free allowance">
+          ${escapeHtml(syncLabel)}
         </button>
         <button class="btn btn-outline btn-sm" type="button" id="manage-groups-btn" ${!dbReady ? 'disabled' : ''}>
           + NEW GROUP

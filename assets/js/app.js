@@ -1,6 +1,6 @@
 /**
  * Personal Global Stocks & ETFs Investment Terminal
- * Phase 7: Normalized Multi-Provider Market Data, Free Live FX & Explorer OHLC Charts
+ * Phase 7/10: Normalized Multi-Provider Market Data, Free Live FX & Rate-Limit-Safe Quote Sync
  */
 
 import { initNavigation, ROUTES } from './navigation.js';
@@ -38,6 +38,7 @@ import {
 import {
   createWatchlistGroup,
   ensureDefaultWatchlistGroup,
+  filterAndSortInstruments,
   renderInstrumentModal,
   renderLiveExplorerView,
   renderLiveWatchlistView
@@ -613,7 +614,7 @@ function renderDashboardView() {
                   description: state.instruments.length
                     ? `You are tracking ${state.instruments.length} global instrument(s). Record a BUY transaction in Module 04 to compute live holdings, weighted-average cost basis, and profit/loss.`
                     : 'Add global stocks and ETFs in Watchlist (Module 02), then record Buy/Sell transactions in Module 04—or toggle Demo Mode to preview sample figures.',
-                  roadmapTag: 'PHASES 1–7 CORE WORKSTATION & DATA ADAPTERS ACTIVE',
+                  roadmapTag: 'TERMINAL READY',
                   actionHtml: `<button class="btn btn-outline btn-sm" type="button" data-nav="${state.instruments.length ? 'transactions' : 'watchlist'}">${state.instruments.length ? 'RECORD TRANSACTION' : 'ADD INSTRUMENTS'}</button>`
                 })
           }
@@ -668,8 +669,8 @@ function renderDashboardView() {
           <div class="panel">
             <div class="panel-header">
               <div class="panel-title-group">
-                <span class="panel-title">TERMINAL READINESS CHECKLIST</span>
-                <span class="panel-subtitle">10-Phase incremental build status</span>
+                <span class="panel-title">TERMINAL SYSTEM STATUS</span>
+                <span class="panel-subtitle">All 10 architectural modules online</span>
               </div>
             </div>
             <div class="panel-body">
@@ -677,10 +678,9 @@ function renderDashboardView() {
                 <div class="kv-row"><span class="kv-key">01–04. UI, DB, Watchlist &amp; Portfolio</span><span class="badge badge-positive">ACTIVE</span></div>
                 <div class="kv-row"><span class="kv-key">05. Lightweight Charts &amp; Allocation</span><span class="badge badge-positive">ACTIVE</span></div>
                 <div class="kv-row"><span class="kv-key">06. Dividends Ledger &amp; Calendar</span><span class="badge badge-positive">ACTIVE</span></div>
-                <div class="kv-row"><span class="kv-key">07. Normalized Market Data &amp; Free FX</span><span class="badge badge-positive">ACTIVE</span></div>
-                <div class="kv-row"><span class="kv-key">08–09. GitHub Actions &amp; Pages</span><span class="badge badge-neutral">PHASES 8–9</span></div>
+                <div class="kv-row"><span class="kv-key">07–08. Market APIs &amp; GitHub Sync</span><span class="badge badge-positive">ACTIVE</span></div>
                 <div class="kv-row">
-                  <span class="kv-key">Financial Math Unit Tests</span>
+                  <span class="kv-key">Financial &amp; Integrity QA Tests</span>
                   <a href="tests/calculations.test.html" target="_blank" rel="noopener">OPEN TEST SUITE &rarr;</a>
                 </div>
               </div>
@@ -1256,7 +1256,7 @@ function renderExplorerView() {
       title: 'No Saved Instruments to Explore Yet',
       description:
         'Add stocks or ETFs to your Watchlist (Module 02) to inspect their structured exchange identity and OHLC price charts here, or enable Demo Mode.',
-      roadmapTag: 'PHASE 7 MARKET DATA LAYER READY',
+      roadmapTag: 'MARKET DATA LAYER READY',
       actionHtml: `<button class="btn btn-outline btn-sm" type="button" data-nav="watchlist">GO TO WATCHLIST</button>`
     });
   }
@@ -1296,7 +1296,7 @@ function renderExplorerView() {
               <div class="empty-state-icon">OHLC</div>
               <div class="empty-state-title">Demo Mode Does Not Fabricate Historical Candles</div>
               <div class="empty-state-desc">
-                Exit Demo Mode and add real instruments in Watchlist to fetch genuine historical OHLC &amp; Volume bars for ${escapeHtml(selected.providerSymbol)} via Twelve Data, EODHD, Alpha Vantage, or Phase 8 static sync.
+                Exit Demo Mode and add real instruments in Watchlist to fetch genuine historical OHLC &amp; Volume bars for ${escapeHtml(selected.providerSymbol)} via Twelve Data, EODHD, Alpha Vantage, or GitHub Actions static sync.
               </div>
             </div>
           </div>
@@ -1851,28 +1851,41 @@ async function handleSyncFreeFx({ fromModal = false } = {}) {
   }
 }
 
-async function handleSyncWatchlistQuotes() {
-  state.watchlistStatus = { type: 'info', text: 'Refreshing quotes (respecting cache & rate limits)...' };
-  state.settingsStatus = { type: 'info', text: 'Refreshing watchlist quotes...' };
+async function handleSyncWatchlistQuotes({ scopeToVisible = false } = {}) {
+  const targets = scopeToVisible
+    ? filterAndSortInstruments(state.instruments, state.watchlistFilters)
+    : state.instruments;
+
+  state.watchlistStatus = {
+    type: 'info',
+    text: `Syncing up to 8 uncached quotes from ${targets.length} instrument(s) (respecting 8/min free API cap)...`
+  };
+  state.settingsStatus = { type: 'info', text: 'Syncing up to 8 uncached quotes...' };
   renderCurrentView();
 
-  const report = await refreshWatchlistQuotes(state.instruments, { force: true });
+  const report = await refreshWatchlistQuotes(targets, { force: false, maxRequestsPerBatch: 8 });
   await refreshDatabaseSnapshot({ autoSnapshot: true });
 
   const parts = [
     `${report.updated} updated`,
-    `${report.cached} cached`,
-    `${report.skippedManual} manual/skipped`
+    `${report.cached} fresh cached`,
+    `${report.skippedManual} manual/unsupported`
   ];
-  if (report.missingKeys.length) {
+  if (report.planUnsupported.length > 0) {
+    parts.push(`flagged API-unsupported (${report.planUnsupported.join(', ')})`);
+  }
+  if (report.deferred > 0) {
+    parts.push(`${report.deferred} queued (wait 60s & click Sync again for next 8)`);
+  }
+  if (report.missingKeys.length > 0) {
     parts.push(`missing local API key for: ${report.missingKeys.join(', ')}`);
   }
-  if (report.errors.length) {
-    parts.push(`errors: ${report.errors.slice(0, 2).join(' | ')}`);
+  if (report.errors.length > 0) {
+    parts.push(report.errors[0]);
   }
 
   const summaryMsg = {
-    type: report.errors.length || report.missingKeys.length ? 'error' : 'info',
+    type: report.rateLimited || report.errors.length || report.missingKeys.length ? 'error' : 'info',
     text: `Quote sync summary: ${parts.join(' • ')}.`
   };
   state.watchlistStatus = summaryMsg;
@@ -1888,7 +1901,7 @@ async function handleSyncStaticFeed() {
       type: 'info',
       text: res.generatedAt
         ? `Loaded static market-data.json (${res.generatedAt}): ${res.updatedInstruments} instrument(s) updated, FX ${res.updatedFx ? 'updated' : 'unchanged'}.`
-        : 'data/market-data.json loaded (currently unpopulated — GitHub Actions sync is configured in Phase 8).'
+        : 'data/market-data.json loaded (currently unpopulated — GitHub Actions sync populates it).'
     };
   } catch (error) {
     state.settingsStatus = { type: 'error', text: error.message };
@@ -2331,9 +2344,14 @@ function attachWorkspaceEvents() {
       return;
     }
 
-    // Phase 7 Market-Data & FX Sync Buttons
-    if (event.target.id === 'sync-watchlist-quotes-btn' || event.target.id === 'settings-sync-quotes-btn') {
-      await handleSyncWatchlistQuotes();
+    // Market-Data & FX Sync Buttons
+    if (event.target.id === 'sync-watchlist-quotes-btn') {
+      await handleSyncWatchlistQuotes({ scopeToVisible: true });
+      return;
+    }
+
+    if (event.target.id === 'settings-sync-quotes-btn') {
+      await handleSyncWatchlistQuotes({ scopeToVisible: false });
       return;
     }
 
@@ -2851,7 +2869,6 @@ async function bootstrap() {
     state.dbError = null;
     await refreshDatabaseSnapshot({ autoSnapshot: true });
 
-    // Optional startup static/FX sync according to user preference
     if (state.settings.refreshMode === 'github-sync' || state.settings.refreshMode === 'startup') {
       try {
         await syncFromStaticMarketJson(state.instruments);

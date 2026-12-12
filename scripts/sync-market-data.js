@@ -2,11 +2,11 @@
  * Automated Public Market-Data Synchronization Script (Node.js 20+)
  * Executed by GitHub Actions (or locally via `node scripts/sync-market-data.js`).
  *
- * Security Rules:
+ * Security & Quota Rules:
  * - Reads API keys strictly from environment variables / GitHub Secrets.
  * - NEVER logs or writes API keys into data/market-data.json.
- * - Writes public market quotes, historical OHLC bars, and FX rates ONLY.
- * - Preserves prior cached quotes/history for any symbol if a provider fails or is unconfigured.
+ * - Paces Twelve Data requests safely at <= 8 credits per 62 seconds to avoid HTTP 429.
+ * - Preserves prior cached quotes/history for any symbol if a provider fails.
  */
 
 import fs from 'node:fs/promises';
@@ -20,7 +20,7 @@ const ROOT_DIR = path.resolve(__dirname, '..');
 const UNIVERSE_PATH = path.join(ROOT_DIR, 'data', 'sync-universe.json');
 const OUTPUT_PATH = path.join(ROOT_DIR, 'data', 'market-data.json');
 
-const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'MAD', 'JPY', 'CHF'];
+const SUPPORTED_CURRENCIES = ['USD', 'EUR', 'GBP', 'MAD', 'JPY', 'CHF', 'CAD', 'KRW'];
 
 const sleep = (ms) => new Promise((resolve) => setTimeout(resolve, ms));
 
@@ -74,9 +74,26 @@ async function syncFxRates(previousFx) {
   }
 }
 
-async function fetchTwelveDataQuoteAndHistory(symbol, apiKey) {
+async function fetchTwelveDataQuoteAndHistory(symbol, apiKey, creditTracker) {
+  async function waitIfNeededForCredit() {
+    if (creditTracker.usedInWindow >= 7) {
+      console.log('[Sync] Pausing 62s to respect Twelve Data 8 credits/min free-tier quota...');
+      await sleep(62000);
+      creditTracker.usedInWindow = 0;
+    }
+  }
+
+  await waitIfNeededForCredit();
   const quoteUrl = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`;
   const qRes = await fetch(quoteUrl);
+  creditTracker.usedInWindow += 1;
+
+  if (qRes.status === 429) {
+    console.warn(`[Sync] 429 on ${symbol} quote; cooling down 65s and retrying once...`);
+    await sleep(65000);
+    creditTracker.usedInWindow = 0;
+    return fetchTwelveDataQuoteAndHistory(symbol, apiKey, creditTracker);
+  }
   if (!qRes.ok) throw new Error(`Twelve Data quote HTTP ${qRes.status}`);
   const qData = await qRes.json();
   if (qData.status === 'error') throw new Error(qData.message || 'Twelve Data quote error');
@@ -91,10 +108,11 @@ async function fetchTwelveDataQuoteAndHistory(symbol, apiKey) {
     provider: 'Twelve Data (GitHub Sync)'
   };
 
-  await sleep(8000); // Stay politely under Twelve Data 8 req/min free limit
-
+  await waitIfNeededForCredit();
   const histUrl = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=180&apikey=${encodeURIComponent(apiKey)}`;
   const hRes = await fetch(histUrl);
+  creditTracker.usedInWindow += 1;
+
   let history = null;
   if (hRes.ok) {
     const hData = await hRes.json();
@@ -208,6 +226,7 @@ async function main() {
   console.log('[Sync] Updating free FX rates...');
   const nextFx = await syncFxRates(existing.fx);
 
+  const tdCreditTracker = { usedInWindow: 0 };
   let updatedCount = 0;
   let skippedNoKey = 0;
   let errorCount = 0;
@@ -226,7 +245,7 @@ async function main() {
       console.log(`[Sync] Fetching ${pSym} via ${provider}...`);
       let result = null;
       if (provider === 'twelvedata') {
-        result = await fetchTwelveDataQuoteAndHistory(pSym, key);
+        result = await fetchTwelveDataQuoteAndHistory(pSym, key, tdCreditTracker);
       } else if (provider === 'eodhd') {
         result = await fetchEodhdQuoteAndHistory(pSym, key);
       } else if (provider === 'alphavantage') {

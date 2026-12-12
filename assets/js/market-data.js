@@ -2,7 +2,7 @@
  * Unified Market-Data & Foreign Exchange Normalization Layer
  * - Strictly decouples UI & portfolio logic from individual API providers.
  * - Normalizes quotes, OHLC historical bars, and FX rates into consistent schemas.
- * - Caches quotes/history in IndexedDB 'marketCache' with TTL & request throttling.
+ * - Enforces rate-limit safety (e.g., Twelve Data 8 credits/min free cap) and TTL caching.
  * - Stores optional local browser API keys under 'secret_apiKey_*' (excluded from JSON backups,
  *   never displayed back in plaintext after saving).
  */
@@ -18,6 +18,24 @@ const META_CACHE_ID = 'provider_sync_meta';
 
 function sleep(ms) {
   return new Promise((resolve) => window.setTimeout(resolve, ms));
+}
+
+function isRateLimitError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  return err?.status === 429 || msg.includes('429') || msg.includes('credits') || msg.includes('rate limit') || msg.includes('too many');
+}
+
+function isPlanUnsupportedError(err) {
+  const msg = String(err?.message || '').toLowerCase();
+  return (
+    err?.status === 403 ||
+    msg.includes('grow') ||
+    msg.includes('pro') ||
+    msg.includes('ultra') ||
+    msg.includes('exclusively') ||
+    msg.includes('not available with your') ||
+    msg.includes('upgrade your plan')
+  );
 }
 
 /* ==========================================================================
@@ -119,7 +137,6 @@ async function bumpRequestCounter(extra = {}) {
 export async function fetchFreeLiveFxRates() {
   const needed = SUPPORTED_CURRENCIES;
 
-  // Primary: ExchangeRate-API Open Access (no key required, includes MAD)
   try {
     const res = await fetch('https://open.er-api.com/v6/latest/USD', { cache: 'no-store' });
     if (!res.ok) throw new Error(`HTTP ${res.status}`);
@@ -146,7 +163,6 @@ export async function fetchFreeLiveFxRates() {
     await putRecord('marketCache', fxRecord);
     return fxRecord;
   } catch (primaryErr) {
-    // Fallback: Frankfurter (ECB daily rates, no key required, lacks MAD)
     try {
       const symbols = needed.filter((c) => c !== 'USD' && c !== 'MAD').join(',');
       const res = await fetch(`https://api.frankfurter.dev/v1/latest?base=USD&symbols=${symbols}`, {
@@ -315,13 +331,26 @@ export async function syncFromStaticMarketJson(instruments = []) {
    Provider Adapters (Twelve Data, EODHD, Alpha Vantage)
    ========================================================================== */
 
+function createProviderError(message, status = 0) {
+  const err = new Error(message);
+  err.status = status;
+  return err;
+}
+
 async function fetchQuoteTwelveData(symbol, apiKey) {
   const url = `https://api.twelvedata.com/quote?symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Twelve Data HTTP ${res.status}`);
-  const data = await res.json();
-  if (data.status === 'error') {
-    throw new Error(data.message || 'Twelve Data returned an error.');
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    throw createProviderError(data?.message || `Twelve Data HTTP ${res.status}`, res.status);
+  }
+  if (data?.status === 'error') {
+    throw createProviderError(data.message || 'Twelve Data returned an error.', data.code || 0);
   }
   return {
     price: Number(data.close),
@@ -337,10 +366,17 @@ async function fetchQuoteTwelveData(symbol, apiKey) {
 async function fetchHistoryTwelveData(symbol, apiKey) {
   const url = `https://api.twelvedata.com/time_series?symbol=${encodeURIComponent(symbol)}&interval=1day&outputsize=260&apikey=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Twelve Data HTTP ${res.status}`);
-  const data = await res.json();
-  if (data.status === 'error' || !Array.isArray(data.values)) {
-    throw new Error(data.message || 'No historical bars returned by Twelve Data.');
+  let data = null;
+  try {
+    data = await res.json();
+  } catch {
+    data = null;
+  }
+  if (!res.ok) {
+    throw createProviderError(data?.message || `Twelve Data HTTP ${res.status}`, res.status);
+  }
+  if (data?.status === 'error' || !Array.isArray(data?.values)) {
+    throw createProviderError(data?.message || 'No historical bars returned by Twelve Data.', data?.code || 0);
   }
   return data.values
     .map((v) => ({
@@ -358,10 +394,10 @@ async function fetchHistoryTwelveData(symbol, apiKey) {
 async function fetchQuoteEodhd(symbol, apiKey) {
   const url = `https://eodhd.com/api/real-time/${encodeURIComponent(symbol)}?api_token=${encodeURIComponent(apiKey)}&fmt=json`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`EODHD HTTP ${res.status}`);
+  if (!res.ok) throw createProviderError(`EODHD HTTP ${res.status}`, res.status);
   const data = await res.json();
   if (!data || data.close === 'NA' || data.close === undefined) {
-    throw new Error('EODHD quote unavailable or symbol unsupported on free tier.');
+    throw createProviderError('EODHD quote unavailable or symbol unsupported on free tier.', 403);
   }
   return {
     price: Number(data.close),
@@ -380,10 +416,10 @@ async function fetchHistoryEodhd(symbol, apiKey) {
   const from = oneYearAgo.toISOString().slice(0, 10);
   const url = `https://eodhd.com/api/eod/${encodeURIComponent(symbol)}?from=${from}&api_token=${encodeURIComponent(apiKey)}&fmt=json`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`EODHD HTTP ${res.status}`);
+  if (!res.ok) throw createProviderError(`EODHD HTTP ${res.status}`, res.status);
   const data = await res.json();
   if (!Array.isArray(data)) {
-    throw new Error('EODHD returned no historical array.');
+    throw createProviderError('EODHD returned no historical array.', 0);
   }
   return data
     .map((d) => ({
@@ -401,14 +437,14 @@ async function fetchHistoryEodhd(symbol, apiKey) {
 async function fetchQuoteAlphaVantage(symbol, apiKey) {
   const url = `https://www.alphavantage.co/query?function=GLOBAL_QUOTE&symbol=${encodeURIComponent(symbol)}&apikey=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Alpha Vantage HTTP ${res.status}`);
+  if (!res.ok) throw createProviderError(`Alpha Vantage HTTP ${res.status}`, res.status);
   const data = await res.json();
   if (data.Note || data.Information) {
-    throw new Error(data.Note || data.Information);
+    throw createProviderError(data.Note || data.Information, 429);
   }
   const q = data['Global Quote'];
   if (!q || !q['05. price']) {
-    throw new Error('Alpha Vantage returned empty quote.');
+    throw createProviderError('Alpha Vantage returned empty quote.', 0);
   }
   return {
     price: Number(q['05. price']),
@@ -424,14 +460,14 @@ async function fetchQuoteAlphaVantage(symbol, apiKey) {
 async function fetchHistoryAlphaVantage(symbol, apiKey) {
   const url = `https://www.alphavantage.co/query?function=TIME_SERIES_DAILY&symbol=${encodeURIComponent(symbol)}&outputsize=compact&apikey=${encodeURIComponent(apiKey)}`;
   const res = await fetch(url);
-  if (!res.ok) throw new Error(`Alpha Vantage HTTP ${res.status}`);
+  if (!res.ok) throw createProviderError(`Alpha Vantage HTTP ${res.status}`, res.status);
   const data = await res.json();
   if (data.Note || data.Information) {
-    throw new Error(data.Note || data.Information);
+    throw createProviderError(data.Note || data.Information, 429);
   }
   const series = data['Time Series (Daily)'];
   if (!series) {
-    throw new Error('Alpha Vantage returned no daily time series.');
+    throw createProviderError('Alpha Vantage returned no daily time series.', 0);
   }
   return Object.entries(series)
     .map(([date, v]) => ({
@@ -447,17 +483,16 @@ async function fetchHistoryAlphaVantage(symbol, apiKey) {
 }
 
 /* ==========================================================================
-   Throttled Instrument Quote & History Refresh
+   Throttled, Rate-Limit-Safe Instrument Quote & History Refresh
    ========================================================================== */
 
 export async function refreshInstrumentQuote(inst, { force = false } = {}) {
   const provider = String(inst.provider || 'manual').toLowerCase();
-  if (provider === 'manual') {
+  if (provider === 'manual' || inst.dataStatus === 'unsupported') {
     return { status: 'skipped', reason: 'Manual / API-unsupported instrument' };
   }
 
-  // Respect cache TTL unless forced
-  if (!force && inst.lastUpdated && inst.dataStatus === 'live') {
+  if (!force && inst.lastUpdated && (inst.dataStatus === 'live' || inst.dataStatus === 'cached')) {
     const age = Date.now() - new Date(inst.lastUpdated).getTime();
     if (age < QUOTE_TTL_MS) {
       return { status: 'cached', instrument: inst };
@@ -468,21 +503,33 @@ export async function refreshInstrumentQuote(inst, { force = false } = {}) {
   if (!apiKey) {
     return {
       status: 'no_key',
-      reason: `No local API key configured for ${provider} (configure in Settings or use GitHub Actions static sync).`
+      reason: `No local API key configured for ${provider}.`
     };
   }
 
   const querySym = inst.providerSymbol || inst.symbol;
   let raw = null;
 
-  if (provider === 'twelvedata') {
-    raw = await fetchQuoteTwelveData(querySym, apiKey);
-  } else if (provider === 'eodhd') {
-    raw = await fetchQuoteEodhd(querySym, apiKey);
-  } else if (provider === 'alphavantage') {
-    raw = await fetchQuoteAlphaVantage(querySym, apiKey);
-  } else {
-    return { status: 'unsupported', reason: `Unknown provider: ${provider}` };
+  try {
+    if (provider === 'twelvedata') {
+      raw = await fetchQuoteTwelveData(querySym, apiKey);
+    } else if (provider === 'eodhd') {
+      raw = await fetchQuoteEodhd(querySym, apiKey);
+    } else if (provider === 'alphavantage') {
+      raw = await fetchQuoteAlphaVantage(querySym, apiKey);
+    } else {
+      return { status: 'unsupported', reason: `Unknown provider: ${provider}` };
+    }
+  } catch (err) {
+    if (isPlanUnsupportedError(err)) {
+      await saveInstrument({
+        ...inst,
+        dataStatus: 'unsupported',
+        updatedAt: new Date().toISOString()
+      });
+      return { status: 'plan_unsupported', reason: err.message };
+    }
+    throw err;
   }
 
   await bumpRequestCounter({ lastLiveSyncAt: new Date().toISOString(), lastError: null });
@@ -503,30 +550,83 @@ export async function refreshInstrumentQuote(inst, { force = false } = {}) {
   return { status: 'updated', instrument: updated };
 }
 
-export async function refreshWatchlistQuotes(instruments = [], { force = false } = {}) {
+/**
+ * Refreshes quotes safely within free-tier per-minute limits:
+ * - Skips fresh quotes (< 15 min) unless force=true.
+ * - Caps each browser click at `maxRequestsPerBatch` (default 8) so Twelve Data's
+ *   8 req/min free limit is never breached.
+ * - Prioritizes instruments with missing or oldest quotes first.
+ * - Immediately stops if HTTP 429 occurs so the key isn't hammered further.
+ */
+export async function refreshWatchlistQuotes(
+  instruments = [],
+  { force = false, maxRequestsPerBatch = 8 } = {}
+) {
   const report = {
     updated: 0,
     cached: 0,
     skippedManual: 0,
+    planUnsupported: [],
+    deferred: 0,
+    rateLimited: false,
     missingKeys: new Set(),
     errors: []
   };
 
-  for (const inst of instruments) {
+  // Prioritize unquoted instruments first, then oldest quotes
+  const prioritized = [...instruments].sort((a, b) => {
+    const tA = a.lastUpdated ? new Date(a.lastUpdated).getTime() : 0;
+    const tB = b.lastUpdated ? new Date(b.lastUpdated).getTime() : 0;
+    return tA - tB;
+  });
+
+  let apiCallsMade = 0;
+
+  for (let idx = 0; idx < prioritized.length; idx += 1) {
+    const inst = prioritized[idx];
+
+    if (inst.provider === 'manual' || inst.dataStatus === 'unsupported') {
+      report.skippedManual += 1;
+      continue;
+    }
+
+    if (!force && inst.lastUpdated && (inst.dataStatus === 'live' || inst.dataStatus === 'cached')) {
+      const age = Date.now() - new Date(inst.lastUpdated).getTime();
+      if (age < QUOTE_TTL_MS) {
+        report.cached += 1;
+        continue;
+      }
+    }
+
+    if (apiCallsMade >= maxRequestsPerBatch) {
+      report.deferred += 1;
+      continue;
+    }
+
     try {
       const res = await refreshInstrumentQuote(inst, { force });
       if (res.status === 'updated') {
         report.updated += 1;
-        // Polite throttle to stay comfortably inside Twelve Data 8 req/min free limit
-        await sleep(350);
+        apiCallsMade += 1;
+        await sleep(450);
       } else if (res.status === 'cached') {
         report.cached += 1;
+      } else if (res.status === 'plan_unsupported') {
+        report.planUnsupported.push(inst.symbol);
+        apiCallsMade += 1;
       } else if (res.status === 'no_key') {
         report.missingKeys.add(inst.provider);
       } else {
         report.skippedManual += 1;
       }
     } catch (err) {
+      apiCallsMade += 1;
+      if (isRateLimitError(err)) {
+        report.rateLimited = true;
+        report.errors.push(`${inst.symbol}: Rate limit reached (HTTP 429). Wait 60s before next batch.`);
+        await bumpRequestCounter({ lastError: 'Rate limit reached (HTTP 429) — paused cleanly.' });
+        break;
+      }
       report.errors.push(`${inst.symbol}: ${err.message}`);
       await bumpRequestCounter({ lastError: `${inst.symbol}: ${err.message}` });
     }
@@ -548,7 +648,7 @@ export async function fetchInstrumentHistory(inst, { force = false } = {}) {
   }
 
   const provider = String(inst.provider || 'manual').toLowerCase();
-  if (provider === 'manual') {
+  if (provider === 'manual' || inst.dataStatus === 'unsupported') {
     throw new Error(`${inst.symbol} is marked as Manual/Unsupported. Historical API fetch is disabled.`);
   }
 
