@@ -1,0 +1,31 @@
+# ==============================================================================
+# Personal Global Investment Terminal — Git Safety Rules
+# IMPORTANT: GitHub Free Pages repositories are PUBLIC.
+# Never commit personal portfolio backups, API keys, or local environment files.
+# ==============================================================================
+
+# Local environment & secret files
+.env
+.env.local
+.env.*.local
+*.key
+*.pem
+
+# Personal exported portfolio backups (keep private on your local drive)
+*backup*.json
+*portfolio-export*.json
+personal-data*.json
+my-portfolio*.json
+
+# Node.js dependencies (used later for Phase 8 sync script only)
+node_modules/
+npm-debug.log*
+
+# Operating System & Editor files
+.DS_Store
+Thumbs.db
+desktop.ini
+.vscode/
+.idea/
+*.swp
+*.swo

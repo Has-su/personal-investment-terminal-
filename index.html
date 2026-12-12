@@ -1,0 +1,176 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="description" content="Personal Global Stocks & ETFs Investment Terminal — Local-first, zero-cost portfolio and market monitoring workstation.">
+  <title>Global Investment Terminal | Personal Workstation</title>
+  <link rel="stylesheet" href="assets/css/main.css">
+  <link rel="stylesheet" href="assets/css/dashboard.css">
+  <link rel="stylesheet" href="assets/css/components.css">
+  <link rel="stylesheet" href="assets/css/responsive.css">
+</head>
+<body>
+  <div class="terminal-shell" id="terminal-shell">
+    <!-- Persistent Desktop / Collapsible Mobile Sidebar -->
+    <aside id="sidebar" class="sidebar" aria-label="Primary Navigation">
+      <div class="sidebar-brand">
+        <div class="brand-mark" aria-hidden="true">GT</div>
+        <div class="brand-text">
+          <span class="brand-title">GLOBAL TERMINAL</span>
+          <span class="brand-subtitle">PERSONAL WORKSTATION</span>
+        </div>
+        <button id="sidebar-close-btn" class="icon-btn mobile-only" type="button" aria-label="Close navigation menu">
+          &times;
+        </button>
+      </div>
+
+      <div class="sidebar-section-label">TERMINAL MODULES</div>
+
+      <nav class="sidebar-nav" id="sidebar-nav" aria-label="Terminal Modules">
+        <button class="nav-item is-active" type="button" data-view="dashboard" aria-current="page">
+          <span class="nav-code">01</span>
+          <span class="nav-label">Dashboard / Overview</span>
+        </button>
+        <button class="nav-item" type="button" data-view="watchlist">
+          <span class="nav-code">02</span>
+          <span class="nav-label">Watchlist</span>
+        </button>
+        <button class="nav-item" type="button" data-view="portfolio">
+          <span class="nav-code">03</span>
+          <span class="nav-label">Portfolio / Holdings</span>
+        </button>
+        <button class="nav-item" type="button" data-view="transactions">
+          <span class="nav-code">04</span>
+          <span class="nav-label">Transactions</span>
+        </button>
+        <button class="nav-item" type="button" data-view="analytics">
+          <span class="nav-code">05</span>
+          <span class="nav-label">Performance &amp; Analytics</span>
+        </button>
+        <button class="nav-item" type="button" data-view="dividends">
+          <span class="nav-code">06</span>
+          <span class="nav-label">Dividends</span>
+        </button>
+        <button class="nav-item" type="button" data-view="allocation">
+          <span class="nav-code">07</span>
+          <span class="nav-label">Asset Allocation</span>
+        </button>
+        <button class="nav-item" type="button" data-view="explorer">
+          <span class="nav-code">08</span>
+          <span class="nav-label">Market Data Explorer</span>
+        </button>
+        <button class="nav-item" type="button" data-view="settings">
+          <span class="nav-code">09</span>
+          <span class="nav-label">Settings &amp; Data</span>
+        </button>
+      </nav>
+
+      <div class="sidebar-footer">
+        <div class="status-card">
+          <div class="status-row">
+            <span class="status-key">ARCHITECTURE</span>
+            <span class="status-val text-positive">LOCAL-FIRST</span>
+          </div>
+          <div class="status-row">
+            <span class="status-key">LOCAL DB</span>
+            <span class="status-val" id="sidebar-db-status">INITIALIZING...</span>
+          </div>
+          <div class="status-row">
+            <span class="status-key">OPERATING COST</span>
+            <span class="status-val text-amber">$0 / MONTH</span>
+          </div>
+        </div>
+      </div>
+    </aside>
+
+    <!-- Mobile/Tablet Drawer Backdrop -->
+    <div id="sidebar-backdrop" class="sidebar-backdrop" hidden></div>
+
+    <!-- Main Right Workspace -->
+    <div class="workspace-wrapper">
+      <!-- Top Command Header -->
+      <header class="topbar">
+        <div class="topbar-left">
+          <button id="mobile-menu-btn" class="icon-btn menu-toggle" type="button" aria-label="Open navigation menu" aria-expanded="false" aria-controls="sidebar">
+            &#9776;
+          </button>
+          <div class="topbar-title-group">
+            <div class="topbar-breadcrumb">
+              <span class="breadcrumb-root">TERMINAL</span>
+              <span class="breadcrumb-sep">/</span>
+              <span id="topbar-view-title" class="breadcrumb-active">01 DASHBOARD / OVERVIEW</span>
+            </div>
+            <p id="topbar-view-subtitle" class="topbar-subtitle">Command center for global holdings, performance, and market watchlists</p>
+          </div>
+        </div>
+
+        <div class="topbar-controls">
+          <div class="market-schedule-strip" id="market-schedule-strip" title="Exchange trading hours schedule (UTC-based informational clock)">
+            <!-- Populated dynamically by app.js -->
+          </div>
+
+          <div class="control-group">
+            <label for="reporting-currency-select" class="control-label">BASE CCY</label>
+            <select id="reporting-currency-select" class="terminal-select" aria-label="Select reporting currency">
+              <option value="USD" selected>USD</option>
+              <option value="EUR">EUR</option>
+              <option value="GBP">GBP</option>
+              <option value="MAD">MAD</option>
+              <option value="JPY">JPY</option>
+              <option value="CHF">CHF</option>
+            </select>
+          </div>
+
+          <button id="demo-mode-toggle" class="btn btn-demo" type="button" aria-pressed="false" title="Toggle clearly labeled sample demonstration data">
+            <span class="demo-dot" aria-hidden="true"></span>
+            <span id="demo-mode-label">DEMO MODE: OFF</span>
+          </button>
+        </div>
+      </header>
+
+      <!-- Explicit Demo Mode Warning Strip -->
+      <div id="demo-banner" class="demo-banner" role="status" hidden>
+        <div class="demo-banner-content">
+          <span class="badge badge-amber">SAMPLE DEMO DATA</span>
+          <span>
+            Showing clearly labeled illustrative portfolio &amp; watchlist data for layout verification only. Prices and FX rates in Demo Mode are static sample snapshots—not live market feeds or personal records.
+          </span>
+        </div>
+        <button id="exit-demo-btn" class="btn btn-xs btn-outline" type="button">EXIT DEMO MODE</button>
+      </div>
+
+      <!-- Primary Workspace Content Area -->
+      <main id="main-content" class="main-content" tabindex="-1">
+        <noscript>
+          <div class="panel">
+            <div class="panel-body">
+              <h2>JavaScript Required</h2>
+              <p>This personal financial terminal runs entirely in your browser using local JavaScript modules. Please enable JavaScript to continue.</p>
+            </div>
+          </div>
+        </noscript>
+      </main>
+
+      <!-- Terminal Compliance & Attribution Footer -->
+      <footer class="terminal-footer">
+        <div class="footer-left">
+          <span>NOT INVESTMENT ADVICE &bull; Charts by <a href="https://www.tradingview.com" target="_blank" rel="noopener noreferrer">TradingView Lightweight Charts&trade;</a> &bull; <a href="https://www.exchangerate-api.com" target="_blank" rel="noopener noreferrer">FX by ExchangeRate-API</a></span>
+        </div>
+        <div class="footer-right">
+          <span id="footer-data-timestamp">DATA FEED: READY</span>
+          <span class="footer-sep">|</span>
+          <span>v1.0.0 PERSONAL EDITION</span>
+        </div>
+      </footer>
+    </div>
+  </div>
+
+  <!-- Modal Mount Point -->
+  <div id="modal-root"></div>
+
+  <!-- TradingView Lightweight Charts v5 (Apache 2.0) -->
+  <script src="https://cdn.jsdelivr.net/npm/lightweight-charts@5/dist/lightweight-charts.standalone.production.js"></script>
+  <script type="module" src="assets/js/app.js"></script>
+</body>
+</html>

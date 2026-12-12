@@ -1,0 +1,41 @@
+name: Scheduled Public Market Data Sync
+
+on:
+  schedule:
+    # Runs Monday-Friday at 22:15 UTC (after US market close)
+    - cron: "15 22 * * 1-5"
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  sync-market-data:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout Repository
+        uses: actions/checkout@v4
+
+      - name: Setup Node.js 20
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Run Public Market-Data Sync Script
+        env:
+          TWELVEDATA_API_KEY: ${{ secrets.TWELVEDATA_API_KEY }}
+          EODHD_API_KEY: ${{ secrets.EODHD_API_KEY }}
+          ALPHAVANTAGE_API_KEY: ${{ secrets.ALPHAVANTAGE_API_KEY }}
+        run: node scripts/sync-market-data.js
+
+      - name: Commit and Push Updated data/market-data.json
+        run: |
+          git config user.name "github-actions[bot]"
+          git config user.email "github-actions[bot]@users.noreply.github.com"
+          git add data/market-data.json
+          if git diff --staged --quiet; then
+            echo "No changes to data/market-data.json."
+          else
+            git commit -m "chore: sync public market-data.json [skip ci]"
+            git push
+          fi

@@ -1,0 +1,14 @@
+{
+  "privacyNotice": "PUBLIC CONFIGURATION ONLY. Never add personal holdings, share quantities, purchase prices, or private notes to this file.",
+  "symbols": [
+    { "provider": "twelvedata", "providerSymbol": "AAPL", "symbol": "AAPL", "exchange": "NASDAQ", "currency": "USD" },
+    { "provider": "twelvedata", "providerSymbol": "MSFT", "symbol": "MSFT", "exchange": "NASDAQ", "currency": "USD" },
+    { "provider": "twelvedata", "providerSymbol": "NVDA", "symbol": "NVDA", "exchange": "NASDAQ", "currency": "USD" },
+    { "provider": "twelvedata", "providerSymbol": "VOO", "symbol": "VOO", "exchange": "NYSE Arca", "currency": "USD" },
+    { "provider": "twelvedata", "providerSymbol": "QQQ", "symbol": "QQQ", "exchange": "NASDAQ", "currency": "USD" },
+    { "provider": "eodhd", "providerSymbol": "VWCE.DE", "symbol": "VWCE", "exchange": "XETRA", "currency": "EUR" },
+    { "provider": "eodhd", "providerSymbol": "IWDA.AS", "symbol": "IWDA", "exchange": "Euronext Amsterdam", "currency": "EUR" },
+    { "provider": "eodhd", "providerSymbol": "ASML.AS", "symbol": "ASML", "exchange": "Euronext Amsterdam", "currency": "EUR" },
+    { "provider": "eodhd", "providerSymbol": "7203.T", "symbol": "7203", "exchange": "Tokyo Stock Exchange", "currency": "JPY" }
+  ]
+}

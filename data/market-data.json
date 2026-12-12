@@ -1,0 +1,20 @@
+{
+  "schemaVersion": 1,
+  "generatedAt": "2026-12-12T18:37:34.773Z",
+  "providerSummary": "FX synced (6 currencies); Quotes updated: 0, Skipped (no key): 9, Errors preserved: 0.",
+  "fx": {
+    "base": "USD",
+    "provider": "ExchangeRate-API (Open Free)",
+    "updatedAt": "2026-12-12T18:37:34.764Z",
+    "ratesPerUSD": {
+      "USD": 1,
+      "EUR": 0.926505,
+      "GBP": 0.77391,
+      "MAD": 10.180727,
+      "JPY": 161.324358,
+      "CHF": 0.862175
+    }
+  },
+  "quotes": {},
+  "history": {}
+}

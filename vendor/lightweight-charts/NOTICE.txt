@@ -1,0 +1,13 @@
+TradingView Lightweight Charts(TM)
+Copyright (c) 2025 TradingView, Inc. https://www.tradingview.com/
+
+Licensed under the Apache License, Version 2.0 (the "License");
+you may not use this file except in compliance with the License.
+You may obtain a copy of the License at http://www.apache.org/licenses/LICENSE-2.0
+
+In index.html, this terminal loads the standalone production bundle from jsDelivr CDN:
+https://cdn.jsdelivr.net/npm/lightweight-charts@5/dist/lightweight-charts.standalone.production.js
+
+For 100% offline usage without internet access, you may download that file to:
+vendor/lightweight-charts/lightweight-charts.standalone.production.js
+and update the <script> tag in index.html accordingly.

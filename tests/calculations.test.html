@@ -1,0 +1,332 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Financial &amp; Data Integrity QA Test Suite</title>
+  <style>
+    body {
+      margin: 0;
+      padding: 24px;
+      background: #0B0E11;
+      color: #E8EDF2;
+      font-family: "JetBrains Mono", Consolas, monospace;
+      font-size: 13px;
+      line-height: 1.5;
+    }
+    h1 {
+      margin: 0 0 6px 0;
+      font-size: 16px;
+      color: #F0B429;
+      letter-spacing: 0.05em;
+    }
+    .subtitle {
+      color: #87919D;
+      margin-bottom: 18px;
+      font-size: 12px;
+    }
+    .summary {
+      padding: 12px 16px;
+      background: #171D23;
+      border: 1px solid #2A323C;
+      margin-bottom: 16px;
+      display: flex;
+      gap: 20px;
+      flex-wrap: wrap;
+    }
+    .pass { color: #20C997; font-weight: 700; }
+    .fail { color: #F05D5E; font-weight: 700; }
+    table {
+      width: 100%;
+      border-collapse: collapse;
+      background: #171D23;
+      border: 1px solid #2A323C;
+    }
+    th, td {
+      padding: 10px 12px;
+      border-bottom: 1px solid #2A323C;
+      text-align: left;
+      vertical-align: top;
+    }
+    th {
+      background: #11161B;
+      color: #87919D;
+      font-size: 11px;
+      text-transform: uppercase;
+    }
+    .back-link {
+      display: inline-block;
+      margin-top: 16px;
+      color: #F0B429;
+      text-decoration: none;
+    }
+  </style>
+</head>
+<body>
+  <h1>FINANCIAL ACCURACY &amp; DATA INTEGRITY QA SUITE</h1>
+  <div class="subtitle">Tests scaled-decimal math, weighted average cost, splits, dividends, allocation, multi-currency FX, missing-data guardrails, and JSON backup validation.</div>
+
+  <div class="summary" id="test-summary">Running assertions...</div>
+
+  <table>
+    <thead>
+      <tr>
+        <th>#</th>
+        <th>Test Case</th>
+        <th>Status</th>
+        <th>Details</th>
+      </tr>
+    </thead>
+    <tbody id="test-results"></tbody>
+  </table>
+
+  <a class="back-link" href="../index.html">&larr; Return to Investment Terminal</a>
+
+  <script type="module">
+    import { computePortfolioState, fromScaled, toScaled } from '../assets/js/calculations.js';
+    import { validateTransactionInput } from '../assets/js/transactions.js';
+    import { validateDividendInput } from '../assets/js/dividends.js';
+    import { computeAllocationBreakdown } from '../assets/js/allocation.js';
+    import { validateAndAnalyzeBackup } from '../assets/js/backup.js';
+
+    const results = [];
+
+    function assertClose(actual, expected, tolerance = 1e-6, label = '') {
+      if (typeof actual !== 'number' || Number.isNaN(actual) || Math.abs(actual - expected) > tolerance) {
+        throw new Error(`${label} expected ${expected}, got ${actual}`);
+      }
+    }
+
+    function assertEqual(actual, expected, label = '') {
+      if (actual !== expected) {
+        throw new Error(`${label} expected ${JSON.stringify(expected)}, got ${JSON.stringify(actual)}`);
+      }
+    }
+
+    async function runTest(name, fn) {
+      try {
+        const detail = await fn();
+        results.push({ name, passed: true, detail: detail || 'Verified' });
+      } catch (err) {
+        results.push({ name, passed: false, detail: err.message });
+      }
+    }
+
+    async function runAll() {
+      // 1. Exact Scaled Decimal Arithmetic
+      await runTest('Exact decimal math avoids 0.1 + 0.2 floating-point drift', () => {
+        const sum = fromScaled(toScaled(0.1) + toScaled(0.2));
+        assertEqual(sum, 0.3, '0.1 + 0.2');
+        return '0.1 + 0.2 === 0.3 (exact)';
+      });
+
+      // 2. Multiple Purchases + Weighted Average Cost + Fees
+      await runTest('Multiple purchases + fees weighted average cost', () => {
+        const instruments = [
+          { id: 'US:XNAS:AAPL', symbol: 'AAPL', exchange: 'NASDAQ', currency: 'USD', price: 140 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-10', instrumentId: 'US:XNAS:AAPL', quantity: 10, unitPrice: 100, fee: 5, tax: 0, currency: 'USD' },
+          { id: 't2', type: 'BUY', date: '2026-02-10', instrumentId: 'US:XNAS:AAPL', quantity: 20, unitPrice: 130, fee: 10, tax: 0, currency: 'USD' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, reportingCurrency: 'USD' });
+        const h = res.holdings[0];
+        assertEqual(h.quantity, 30, 'Quantity');
+        assertClose(h.costBasis, 3615, 1e-6, 'Cost Basis');
+        assertClose(h.avgCost, 120.5, 1e-6, 'Avg Cost');
+        assertClose(h.marketValueLocal, 4200, 1e-6, 'Market Value');
+        assertClose(h.unrealizedLocal, 585, 1e-6, 'Unrealized P/L');
+        return 'Qty 30, Cost 3615.00, Avg 120.50, Unrealized +585.00';
+      });
+
+      // 3. Partial Sale + Realized Gain + Remaining Basis
+      await runTest('Partial sale preserves avg cost and calculates exact realized gain net of fee', () => {
+        const instruments = [
+          { id: 'US:XNAS:AAPL', symbol: 'AAPL', exchange: 'NASDAQ', currency: 'USD', price: 160 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-10', instrumentId: 'US:XNAS:AAPL', quantity: 10, unitPrice: 100, fee: 5, tax: 0, currency: 'USD' },
+          { id: 't2', type: 'BUY', date: '2026-02-10', instrumentId: 'US:XNAS:AAPL', quantity: 20, unitPrice: 130, fee: 10, tax: 0, currency: 'USD' },
+          { id: 't3', type: 'SELL', date: '2026-03-01', instrumentId: 'US:XNAS:AAPL', quantity: 12, unitPrice: 150, fee: 6, tax: 0, currency: 'USD' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, reportingCurrency: 'USD' });
+        const h = res.holdings[0];
+        assertEqual(h.quantity, 18, 'Remaining Qty');
+        assertClose(h.costBasis, 2169, 1e-6, 'Remaining Cost Basis');
+        assertClose(h.avgCost, 120.5, 1e-6, 'Avg Cost Unchanged');
+        assertClose(res.totals.totalRealized, 348, 1e-6, 'Realized Gain');
+        return 'Remaining 18 @ 120.50 (2169.00), Realized Gain +348.00';
+      });
+
+      // 4. Full Sale Closes Position Cleanly
+      await runTest('Full sale closes position to 0 shares and 0 cost basis', () => {
+        const instruments = [
+          { id: 'US:XNAS:MSFT', symbol: 'MSFT', exchange: 'NASDAQ', currency: 'USD', price: 420 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-05', instrumentId: 'US:XNAS:MSFT', quantity: 5, unitPrice: 300, fee: 5, tax: 0, currency: 'USD' },
+          { id: 't2', type: 'SELL', date: '2026-04-05', instrumentId: 'US:XNAS:MSFT', quantity: 5, unitPrice: 400, fee: 5, tax: 0, currency: 'USD' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, reportingCurrency: 'USD' });
+        assertEqual(res.holdings.length, 0, 'Open holdings count');
+        assertClose(res.totals.totalRealized, 490, 1e-6, 'Net realized gain');
+        return 'Open holdings: 0, Net realized gain: +490.00 USD';
+      });
+
+      // 5. Stock Split Preserves Cost Basis
+      await runTest('4-for-1 stock split multiplies shares by 4 and quarters avg cost', () => {
+        const instruments = [
+          { id: 'US:XNAS:NVDA', symbol: 'NVDA', exchange: 'NASDAQ', currency: 'USD', price: 120 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-01', instrumentId: 'US:XNAS:NVDA', quantity: 10, unitPrice: 400, fee: 0, tax: 0, currency: 'USD' },
+          { id: 't2', type: 'STOCK_SPLIT', date: '2026-06-01', instrumentId: 'US:XNAS:NVDA', quantity: 4, unitPrice: 0, fee: 0, tax: 0, currency: 'USD' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, reportingCurrency: 'USD' });
+        const h = res.holdings[0];
+        assertEqual(h.quantity, 40, 'Post-split shares');
+        assertClose(h.costBasis, 4000, 1e-6, 'Unchanged cost basis');
+        assertClose(h.avgCost, 100, 1e-6, 'Post-split avg cost');
+        assertClose(h.marketValueLocal, 4800, 1e-6, 'Post-split value');
+        return '10 -> 40 shares, Avg Cost 400 -> 100, Total Cost 4000 unchanged';
+      });
+
+      // 6. Rejects Negative / Invalid Quantities & Overselling
+      await runTest('Validation rejects negative quantities and overselling', () => {
+        const instruments = [{ id: 'US:XNAS:AAPL', symbol: 'AAPL', exchange: 'NASDAQ', currency: 'USD' }];
+        const existingTransactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-01', instrumentId: 'US:XNAS:AAPL', quantity: 10, unitPrice: 100, fee: 0, tax: 0, currency: 'USD' }
+        ];
+
+        const negBuy = validateTransactionInput(
+          { type: 'BUY', date: '2026-02-01', instrumentId: 'US:XNAS:AAPL', quantity: -5, unitPrice: 100 },
+          { instruments, existingTransactions }
+        );
+        assertEqual(negBuy.valid, false, 'Negative BUY valid');
+
+        const oversell = validateTransactionInput(
+          { type: 'SELL', date: '2026-02-01', instrumentId: 'US:XNAS:AAPL', quantity: 15, unitPrice: 110 },
+          { instruments, existingTransactions }
+        );
+        assertEqual(oversell.valid, false, 'Oversell valid');
+        return 'Rejected negative quantity (-5) and oversell (15 vs 10 held)';
+      });
+
+      // 7. Multi-Currency Conversion
+      await runTest('Multi-currency portfolio (USD + EUR) converts cleanly into MAD', () => {
+        const instruments = [
+          { id: 'US:ARCX:VOO', symbol: 'VOO', exchange: 'NYSE Arca', currency: 'USD', price: 500 },
+          { id: 'DE:XETR:VWCE', symbol: 'VWCE', exchange: 'XETRA', currency: 'EUR', price: 100 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-01', instrumentId: 'US:ARCX:VOO', quantity: 2, unitPrice: 400, fee: 0, tax: 0, currency: 'USD' },
+          { id: 't2', type: 'BUY', date: '2026-01-01', instrumentId: 'DE:XETR:VWCE', quantity: 10, unitPrice: 92, fee: 0, tax: 0, currency: 'EUR' }
+        ];
+        const fxState = { ratesPerUSD: { USD: 1, EUR: 0.92, MAD: 10 } };
+        const res = computePortfolioState({ instruments, transactions, fxState, reportingCurrency: 'MAD' });
+        assertEqual(res.totals.isValuationComplete, true, 'Complete valuation');
+        assertClose(res.totals.totalMarketValue, 20869.565217, 1e-4, 'MAD Total Market Value');
+        return `Total in MAD: ${res.totals.totalMarketValue.toFixed(2)} MAD`;
+      });
+
+      // 8. Missing Market Price Flagged Explicitly
+      await runTest('Missing market price flags valuation incomplete without fabricating price', () => {
+        const instruments = [
+          { id: 'MA:XCAS:ATW', symbol: 'ATW', exchange: 'Casablanca', currency: 'MAD', price: null }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-01', instrumentId: 'MA:XCAS:ATW', quantity: 10, unitPrice: 500, fee: 0, tax: 0, currency: 'MAD' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, reportingCurrency: 'MAD' });
+        assertEqual(res.totals.isValuationComplete, false, 'Incomplete flag');
+        assertEqual(res.totals.missingPriceSymbols[0], 'ATW', 'Missing symbol listed');
+        assertEqual(res.holdings[0].marketValueLocal, null, 'Market value stays null');
+        return 'Flagged missingPriceSymbols=["ATW"] and kept marketValueLocal=null';
+      });
+
+      // 9. Missing FX Rate Flagged Explicitly (Never Mixes Currencies)
+      await runTest('Missing FX rate flags incomplete and refuses to mix EUR + USD 1:1', () => {
+        const instruments = [
+          { id: 'DE:XETR:VWCE', symbol: 'VWCE', exchange: 'XETRA', currency: 'EUR', price: 120 }
+        ];
+        const transactions = [
+          { id: 't1', type: 'BUY', date: '2026-01-01', instrumentId: 'DE:XETR:VWCE', quantity: 10, unitPrice: 100, fee: 0, tax: 0, currency: 'EUR' }
+        ];
+        const res = computePortfolioState({ instruments, transactions, fxState: { ratesPerUSD: { USD: 1 } }, reportingCurrency: 'USD' });
+        assertEqual(res.totals.isValuationComplete, false, 'Incomplete FX flag');
+        assertEqual(res.totals.missingFxCurrencies[0], 'EUR', 'Missing EUR FX listed');
+        assertEqual(res.holdings[0].marketValueBase, null, 'Converted value stays null');
+        return 'Refused 1:1 mixing; flagged missingFxCurrencies=["EUR"]';
+      });
+
+      // 10. Dividend Math & PAID vs ANNOUNCED Separation
+      await runTest('Dividend validation computes exact net and excludes ANNOUNCED cash', () => {
+        const instruments = [{ id: 'US:ARCX:VOO', symbol: 'VOO', name: 'Vanguard S&P 500 ETF', exchange: 'NYSE Arca', currency: 'USD' }];
+        const divCheck = validateDividendInput(
+          { instrumentId: 'US:ARCX:VOO', status: 'PAID', shares: 18, perShare: 1.68, withholdingTax: 4.54, fee: 0.10, payDate: '2026-03-31' },
+          { instruments }
+        );
+        assertEqual(divCheck.valid, true, 'Dividend valid');
+        assertClose(divCheck.normalized.grossAmount, 30.24, 1e-6, 'Gross dividend');
+        assertClose(divCheck.normalized.netAmount, 25.60, 1e-6, 'Net dividend');
+
+        const dividends = [
+          divCheck.normalized,
+          { id: 'd2', instrumentId: 'US:ARCX:VOO', netAmount: 30.00, currency: 'USD', status: 'ANNOUNCED' }
+        ];
+        const res = computePortfolioState({ instruments: [], transactions: [], dividends, reportingCurrency: 'USD' });
+        assertClose(res.totals.totalDividendsPaid, 25.60, 1e-6, 'Paid dividends only');
+        return 'Gross 30.24 -> Net 25.60 PAID; excluded 30.00 ANNOUNCED';
+      });
+
+      // 11. Portfolio Allocation Breakdown
+      await runTest('Portfolio allocation aggregates asset types accurately to 100%', () => {
+        const holdings = [
+          { instrument: { symbol: 'AAPL', exchange: 'NASDAQ', assetType: 'Stock', country: 'United States' }, marketValueBase: 600, costBasisBase: 450 },
+          { instrument: { symbol: 'VOO', exchange: 'NYSE Arca', assetType: 'ETF', country: 'United States' }, marketValueBase: 900, costBasisBase: 750 },
+          { instrument: { symbol: 'MSFT', exchange: 'NASDAQ', assetType: 'Stock', country: 'United States' }, marketValueBase: 500, costBasisBase: 400 }
+        ];
+        const alloc = computeAllocationBreakdown({ holdings, dimension: 'assetType', valuationBasis: 'market' });
+        assertEqual(alloc.items.length, 2, 'Two asset types');
+        assertClose(alloc.items[0].pct, 55, 1e-6, 'Stock 55%');
+        assertClose(alloc.items[1].pct, 45, 1e-6, 'ETF 45%');
+        return 'Stock 55.0% + ETF 45.0% = 100.0%';
+      });
+
+      // 12. Backup Schema Validation Rejects Malformed JSON
+      await runTest('Backup validator rejects malformed JSON and missing schemaVersion', async () => {
+        const badJson = await validateAndAnalyzeBackup('{not valid json');
+        assertEqual(badJson.valid, false, 'Bad JSON rejected');
+
+        const missingSchema = await validateAndAnalyzeBackup(JSON.stringify({ stores: { instruments: [] } }));
+        assertEqual(missingSchema.valid, false, 'Missing schemaVersion rejected');
+        return 'Rejected invalid JSON and missing schemaVersion cleanly';
+      });
+
+      const passedCount = results.filter((r) => r.passed).length;
+      const summaryEl = document.getElementById('test-summary');
+      summaryEl.innerHTML = `
+        <span>TOTAL TESTS: <strong>${results.length}</strong></span>
+        <span class="pass">PASSED: ${passedCount}</span>
+        <span class="${results.length - passedCount > 0 ? 'fail' : 'pass'}">FAILED: ${results.length - passedCount}</span>
+      `;
+
+      const tbody = document.getElementById('test-results');
+      tbody.innerHTML = results
+        .map(
+          (r, i) => `
+        <tr>
+          <td>${i + 1}</td>
+          <td>${r.name}</td>
+          <td class="${r.passed ? 'pass' : 'fail'}">${r.passed ? 'PASS' : 'FAIL'}</td>
+          <td>${r.detail}</td>
+        </tr>
+      `
+        )
+        .join('');
+    }
+
+    runAll();
+  </script>
+</body>
+</html>
