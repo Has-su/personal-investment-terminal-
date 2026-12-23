@@ -1,97 +1,89 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2026-12-22T03:21:26.065Z",
+  "generatedAt": "2026-12-23T02:20:47.072Z",
   "providerSummary": "FX synced (8 currencies); Quotes updated: 7, Skipped (no key): 0, Errors preserved: 2.",
   "fx": {
     "base": "USD",
     "provider": "ExchangeRate-API (Open Free)",
-    "updatedAt": "2026-12-22T03:20:19.145Z",
+    "updatedAt": "2026-12-23T02:19:38.521Z",
     "ratesPerUSD": {
       "USD": 1,
-      "EUR": 0.934632,
-      "GBP": 0.782516,
-      "MAD": 10.339771,
-      "JPY": 161.686261,
-      "CHF": 0.866399,
-      "CAD": 1.438659,
-      "KRW": 1333.076404
+      "EUR": 0.934368,
+      "GBP": 0.781844,
+      "MAD": 10.32124,
+      "JPY": 161.641948,
+      "CHF": 0.864931,
+      "CAD": 1.434747,
+      "KRW": 1337.544435
     }
   },
   "quotes": {
     "AAPL": {
       "symbol": "AAPL",
-      "price": 342.01001,
-      "previousClose": 337.76001,
-      "change": 4.25,
-      "changePercent": 1.25829,
-      "timestamp": "2026-12-21T00:00:00.000Z",
+      "price": 341.54001,
+      "previousClose": 342.01001,
+      "change": -0.47000122,
+      "changePercent": -0.13742324,
+      "timestamp": "2026-12-22T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "MSFT": {
       "symbol": "MSFT",
-      "price": 458.76001,
-      "previousClose": 452.14999,
-      "change": 6.61002,
-      "changePercent": 1.46191,
-      "timestamp": "2026-12-21T00:00:00.000Z",
+      "price": 458.91,
+      "previousClose": 458.76001,
+      "change": 0.1499939,
+      "changePercent": 0.032695504,
+      "timestamp": "2026-12-22T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "NVDA": {
       "symbol": "NVDA",
-      "price": 141.44,
-      "previousClose": 141.22,
-      "change": 0.22000122,
-      "changePercent": 0.15578616,
-      "timestamp": "2026-12-21T00:00:00.000Z",
+      "price": 134.92999,
+      "previousClose": 141.44,
+      "change": -6.51001,
+      "changePercent": -4.60267,
+      "timestamp": "2026-12-22T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "VOO": {
       "symbol": "VOO",
-      "price": 672.5,
-      "previousClose": 670.70001,
-      "change": 1.79999,
-      "changePercent": 0.2683745,
-      "timestamp": "2026-12-21T00:00:00.000Z",
+      "price": 669.94,
+      "previousClose": 672.5,
+      "change": -2.56,
+      "changePercent": -0.38066878,
+      "timestamp": "2026-12-22T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "QQQ": {
       "symbol": "QQQ",
-      "price": 677.98999,
-      "previousClose": 677.90002,
-      "change": 0.08996582,
-      "changePercent": 0.013271252,
-      "timestamp": "2026-12-21T00:00:00.000Z",
+      "price": 669.19,
+      "previousClose": 677.98999,
+      "change": -8.79999,
+      "changePercent": -1.29795,
+      "timestamp": "2026-12-22T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "IWDA.AS": {
       "symbol": "IWDA.AS",
-      "price": 130.59,
-      "previousClose": 130.15,
-      "change": 0.44,
-      "changePercent": 0.3381,
-      "timestamp": "2026-12-21T16:35:00.000Z",
+      "price": 130.27,
+      "previousClose": 130.59,
+      "change": -0.32,
+      "changePercent": -0.245,
+      "timestamp": "2026-12-22T16:35:00.000Z",
       "provider": "EODHD (GitHub Sync)"
     },
     "ASML.AS": {
       "symbol": "ASML.AS",
-      "price": 1295.4,
-      "previousClose": 1322.6,
-      "change": -27.2,
-      "changePercent": -2.0566,
-      "timestamp": "2026-12-21T16:39:00.000Z",
+      "price": 1254,
+      "previousClose": 1295.4,
+      "change": -41.4,
+      "changePercent": -3.1959,
+      "timestamp": "2026-12-22T16:38:00.000Z",
       "provider": "EODHD (GitHub Sync)"
     }
   },
   "history": {
     "AAPL": [
-      {
-        "time": "2026-04-07",
-        "open": 256.16,
-        "high": 256.20001,
-        "low": 245.7,
-        "close": 253.5,
-        "volume": 62148000
-      },
       {
         "time": "2026-04-08",
         "open": 258.45001,
@@ -1514,26 +1506,26 @@
         "high": 338.79999,
         "low": 326.32999,
         "close": 337.76001,
-        "volume": 146100300
+        "volume": 146206200
       },
       {
         "time": "2026-12-21",
-        "open": 336.20999,
+        "open": 336.20001,
         "high": 342.59,
-        "low": 336.10999,
+        "low": 336,
         "close": 342.01001,
-        "volume": 37752338
+        "volume": 39083800
+      },
+      {
+        "time": "2026-12-22",
+        "open": 345.024994,
+        "high": 345.60001,
+        "low": 340.72,
+        "close": 341.54001,
+        "volume": 32482204
       }
     ],
     "MSFT": [
-      {
-        "time": "2026-04-07",
-        "open": 370.34,
-        "high": 372.45001,
-        "low": 366.56,
-        "close": 372.29001,
-        "volume": 21443300
-      },
       {
         "time": "2026-04-08",
         "open": 384.98001,
@@ -2956,26 +2948,26 @@
         "high": 453.76001,
         "low": 441.78,
         "close": 452.14999,
-        "volume": 62650500
+        "volume": 62867500
       },
       {
         "time": "2026-12-21",
-        "open": 460.44,
-        "high": 465.7395,
+        "open": 460.54999,
+        "high": 465.73999,
         "low": 458.32001,
         "close": 458.76001,
-        "volume": 27406760
+        "volume": 28511900
+      },
+      {
+        "time": "2026-12-22",
+        "open": 460.495,
+        "high": 462.64999,
+        "low": 455.3501,
+        "close": 458.91,
+        "volume": 18166443
       }
     ],
     "NVDA": [
-      {
-        "time": "2026-04-07",
-        "open": 175.73,
-        "high": 178.23,
-        "low": 173.66,
-        "close": 178.10001,
-        "volume": 132534900
-      },
       {
         "time": "2026-04-08",
         "open": 184.5,
@@ -4398,26 +4390,26 @@
         "high": 141.72,
         "low": 134.57001,
         "close": 141.22,
-        "volume": 377201600
+        "volume": 380771500
       },
       {
         "time": "2026-12-21",
-        "open": 145.0099945,
+        "open": 145.020004,
         "high": 145.92999,
         "low": 140.19,
         "close": 141.44,
-        "volume": 234550756
+        "volume": 239648200
+      },
+      {
+        "time": "2026-12-22",
+        "open": 134.91,
+        "high": 136.45,
+        "low": 133.89,
+        "close": 134.92999,
+        "volume": 203071043
       }
     ],
     "VOO": [
-      {
-        "time": "2026-04-07",
-        "open": 603.58002,
-        "high": 606.31,
-        "low": 598.5,
-        "close": 606.039978,
-        "volume": 6690000
-      },
       {
         "time": "2026-04-08",
         "open": 621.79999,
@@ -5840,26 +5832,26 @@
         "high": 671.79999,
         "low": 659.099976,
         "close": 670.70001,
-        "volume": 14742500
+        "volume": 14759500
       },
       {
         "time": "2026-12-21",
-        "open": 672.35101,
+        "open": 672.34998,
         "high": 674.32001,
         "low": 669.66998,
         "close": 672.5,
-        "volume": 14343697
+        "volume": 14383500
+      },
+      {
+        "time": "2026-12-22",
+        "open": 670.15997,
+        "high": 670.32001,
+        "low": 666.19,
+        "close": 669.94,
+        "volume": 11399634
       }
     ],
     "QQQ": [
-      {
-        "time": "2026-04-07",
-        "open": 585.64001,
-        "high": 588.97998,
-        "low": 578.40002,
-        "close": 588.59003,
-        "volume": 49948200
-      },
       {
         "time": "2026-04-08",
         "open": 608.71002,
@@ -7282,26 +7274,26 @@
         "high": 678,
         "low": 663.33002,
         "close": 677.90002,
-        "volume": 64045000
+        "volume": 64389000
       },
       {
         "time": "2026-12-21",
-        "open": 679.96503,
-        "high": 681.60388,
+        "open": 679.90997,
+        "high": 681.59998,
         "low": 672.92999,
         "close": 677.98999,
-        "volume": 43133977
+        "volume": 43646000
+      },
+      {
+        "time": "2026-12-22",
+        "open": 670.19,
+        "high": 670.27002,
+        "low": 663.35999,
+        "close": 669.19,
+        "volume": 37377062
       }
     ],
     "IWDA.AS": [
-      {
-        "time": "2025-12-22",
-        "open": 111.105,
-        "high": 111.2,
-        "low": 110.82,
-        "close": 111.165,
-        "volume": 96327
-      },
       {
         "time": "2025-12-23",
         "open": 111.18,
@@ -9333,17 +9325,17 @@
         "low": 130.22,
         "close": 130.59,
         "volume": 199549
+      },
+      {
+        "time": "2026-12-22",
+        "open": 130.79,
+        "high": 130.87,
+        "low": 130.06,
+        "close": 130.27,
+        "volume": 120307
       }
     ],
     "ASML.AS": [
-      {
-        "time": "2025-12-22",
-        "open": 907,
-        "high": 915.7,
-        "low": 893.2,
-        "close": 896,
-        "volume": 375622
-      },
       {
         "time": "2025-12-23",
         "open": 895,
@@ -11374,7 +11366,15 @@
         "high": 1332.4,
         "low": 1292.4,
         "close": 1295.4,
-        "volume": 695149
+        "volume": 695168
+      },
+      {
+        "time": "2026-12-22",
+        "open": 1274.2,
+        "high": 1274.2,
+        "low": 1243.2,
+        "close": 1254,
+        "volume": 600150
       }
     ]
   }
