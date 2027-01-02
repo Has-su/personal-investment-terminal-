@@ -1,65 +1,65 @@
 {
   "schemaVersion": 1,
-  "generatedAt": "2027-01-01T02:45:22.857Z",
+  "generatedAt": "2027-01-02T02:42:53.242Z",
   "providerSummary": "FX synced (8 currencies); Quotes updated: 7, Skipped (no key): 0, Errors preserved: 2.",
   "fx": {
     "base": "USD",
     "provider": "ExchangeRate-API (Open Free)",
-    "updatedAt": "2027-01-01T02:44:14.168Z",
+    "updatedAt": "2027-01-02T02:41:46.786Z",
     "ratesPerUSD": {
       "USD": 1,
-      "EUR": 0.945885,
-      "GBP": 0.787727,
-      "MAD": 10.30155,
-      "JPY": 162.738457,
-      "CHF": 0.872463,
-      "CAD": 1.444155,
-      "KRW": 1329.66746
+      "EUR": 0.946846,
+      "GBP": 0.788066,
+      "MAD": 10.301418,
+      "JPY": 162.810658,
+      "CHF": 0.87315,
+      "CAD": 1.44472,
+      "KRW": 1329.78456
     }
   },
   "quotes": {
     "AAPL": {
       "symbol": "AAPL",
-      "price": 336.84,
+      "price": 337.32999,
       "previousClose": 339.98001,
-      "change": -3.14001,
-      "changePercent": -0.92358802,
+      "change": -2.65002,
+      "changePercent": -0.77946477,
       "timestamp": "2026-12-31T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "MSFT": {
       "symbol": "MSFT",
-      "price": 456.98999,
+      "price": 457.31,
       "previousClose": 462.17001,
-      "change": -5.18002,
-      "changePercent": -1.1208,
+      "change": -4.86002,
+      "changePercent": -1.051565,
       "timestamp": "2026-12-31T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "NVDA": {
       "symbol": "NVDA",
-      "price": 134.78,
+      "price": 134.85001,
       "previousClose": 136.67,
-      "change": -1.89,
-      "changePercent": -1.38289,
+      "change": -1.81999,
+      "changePercent": -1.33167,
       "timestamp": "2026-12-31T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "VOO": {
       "symbol": "VOO",
-      "price": 664.84003,
+      "price": 665.01001,
       "previousClose": 670.85999,
-      "change": -6.019958,
-      "changePercent": -0.89734947,
+      "change": -5.84998,
+      "changePercent": -0.87201141,
       "timestamp": "2026-12-31T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
     "QQQ": {
       "symbol": "QQQ",
-      "price": 662.46997,
+      "price": 662.52002,
       "previousClose": 669.63,
-      "change": -7.16003,
-      "changePercent": -1.069252,
+      "change": -7.10999,
+      "changePercent": -1.061778,
       "timestamp": "2026-12-31T00:00:00.000Z",
       "provider": "Twelve Data (GitHub Sync)"
     },
@@ -1519,10 +1519,10 @@
       {
         "time": "2026-12-31",
         "open": 339.94,
-        "high": 340.21591,
-        "low": 335.1,
-        "close": 336.84,
-        "volume": 32118122
+        "high": 340.23001,
+        "low": 335.10001,
+        "close": 337.32999,
+        "volume": 26279100
       }
     ],
     "MSFT": [
@@ -2963,8 +2963,8 @@
         "open": 461.39001,
         "high": 462.60001,
         "low": 452.97,
-        "close": 456.98999,
-        "volume": 16167762
+        "close": 457.31,
+        "volume": 14573500
       }
     ],
     "NVDA": [
@@ -4402,11 +4402,11 @@
       },
       {
         "time": "2026-12-31",
-        "open": 135.455,
+        "open": 135.45,
         "high": 136.64,
         "low": 133.91,
-        "close": 134.78,
-        "volume": 241883839
+        "close": 134.85001,
+        "volume": 140789800
       }
     ],
     "VOO": [
@@ -5847,8 +5847,8 @@
         "open": 669.63,
         "high": 670.41998,
         "low": 660.84998,
-        "close": 664.84003,
-        "volume": 19172300
+        "close": 665.01001,
+        "volume": 8046000
       }
     ],
     "QQQ": [
@@ -7286,11 +7286,11 @@
       },
       {
         "time": "2026-12-31",
-        "open": 668.34998,
-        "high": 669.52991,
+        "open": 668.32001,
+        "high": 669.53003,
         "low": 656.96997,
-        "close": 662.46997,
-        "volume": 113418517
+        "close": 662.52002,
+        "volume": 34248100
       }
     ],
     "IWDA.AS": [
